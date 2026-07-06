@@ -54,6 +54,28 @@ if (user.PasswordPlain == password) // plaintext!
     Session["user"] = username; // no regeneration
 // No lockout tracking, session fixation possible</pre>
             </div>
+            <a asp-action="BruteForce" class="btn btn-danger btn-sm mt-3">🔥 Live Brute-Force Attack Demo →</a>
+        </div>
+    </div>
+
+    <!-- PROTECTED ENDPOINT (authenticated users only) -->
+    <div class="col-lg-12">
+        <div class="demo-container">
+            <h6 class="fw-bold">🔒 Protected Endpoint — Authenticated Users Only</h6>
+            <p class="small text-muted mb-2">
+                <code>/A07_Auth/Profile</code> checks the session and returns <strong>HTTP 401</strong>
+                if you are not logged in. Log in above first, then open it.
+            </p>
+            <div class="d-flex gap-2">
+                <a asp-action="Profile" class="btn btn-outline-primary btn-sm">Open Protected Profile</a>
+                <a asp-action="Logout" class="btn btn-outline-secondary btn-sm">Log out (clear session)</a>
+            </div>
+            <div class="code-block mt-3">
+<pre>// Authenticated-only check (session based)
+var userId = HttpContext.Session.GetInt32("VulnUserId");
+if (userId == null) return Unauthorized(); // 401
+// else -> load and show this user's data</pre>
+            </div>
         </div>
     </div>
 </div>

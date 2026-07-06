@@ -1,0 +1,48 @@
+@model OWASPDemo.Models.AuthProfileViewModel
+@{
+    ViewData["Title"] = "Protected Profile";
+    var cardClass = Model.IsAuthenticated ? "card-secure" : "card-vulnerable";
+    var label = Model.IsAuthenticated ? "🟢 AUTHENTICATED" : "🔴 401 UNAUTHORIZED";
+    var labelClass = Model.IsAuthenticated ? "text-success" : "text-danger";
+}
+
+<div class="d-flex gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">← Back</a>
+    <h5 class="fw-bold @labelClass mb-0 align-self-center">@label — Protected Endpoint (/A07_Auth/Profile)</h5>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="demo-container @cardClass">
+            @if (!Model.IsAuthenticated)
+            {
+                <div class="alert alert-danger">
+                    <strong>ACCESS DENIED (HTTP 401)</strong><br />
+                    @Model.Message
+                </div>
+                <p class="small text-muted">
+                    This endpoint only responds to logged-in users. Go
+                    <a asp-action="Index">back to the A07 page</a> and log in first, then open this URL again.
+                </p>
+            }
+            else
+            {
+                var u = Model.CurrentUser!;
+                <div class="alert alert-success small">✅ @Model.Message</div>
+                <table class="table table-sm">
+                    <tr><th>User ID</th><td>@u.Id</td></tr>
+                    <tr><th>Username</th><td>@u.Username</td></tr>
+                    <tr><th>Email</th><td>@u.Email</td></tr>
+                    <tr><th>Role</th><td><span class="badge @(u.Role=="admin" ? "bg-danger" : "bg-secondary")">@u.Role</span></td></tr>
+                    <tr><th>Account Balance</th><td><strong>@u.AccountBalance.ToString("C")</strong></td></tr>
+                </table>
+                <div class="attack-tip small mt-2">
+                    <strong>Session-hijack demo:</strong> copy the <code>.AspNetCore.Session</code> cookie
+                    (DevTools → Application → Cookies) into another browser and open this URL —
+                    you reach this page with no password.
+                </div>
+                <a asp-action="Logout" class="btn btn-outline-secondary btn-sm mt-2">Log out (clear session)</a>
+            }
+        </div>
+    </div>
+</div>

@@ -82,6 +82,25 @@ public class PasswordResetViewModel
     public bool Success { get; set; }
 }
 
+public class BruteForceViewModel
+{
+    public string Username { get; set; } = "admin";
+    public bool Attempted { get; set; }
+    public bool Cracked { get; set; }
+    public bool UserExists { get; set; } = true;
+    public string? FoundPassword { get; set; }
+    public int Attempts { get; set; }
+    public List<string> Log { get; set; } = new();
+    public string? Message { get; set; }
+}
+
+public class AuthProfileViewModel
+{
+    public bool IsAuthenticated { get; set; }
+    public User? CurrentUser { get; set; }
+    public string? Message { get; set; }
+}
+
 public class ComponentsViewModel
 {
     public string PackageName { get; set; } = string.Empty;
@@ -105,4 +124,6 @@ public class DeserializeViewModel
     public string? Output { get; set; }
     public bool IsVulnerable { get; set; }
     public string? Error { get; set; }
+    // True when the REAL Newtonsoft gadget exploit ran (vs. the simulated demo)
+    public bool IsRealExploit { get; set; }
 }

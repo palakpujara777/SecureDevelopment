@@ -30,7 +30,7 @@
                 <textarea name="JsonInput" rows="3" class="form-control form-control-sm mb-2" placeholder='{"name": "test", "command": "rm -rf /"}'>@(Model.IsVulnerable ? Model.JsonInput : "")</textarea>
                 <button class="btn btn-danger btn-sm">Deserialize (Vulnerable)</button>
             </form>
-            @if (Model.IsVulnerable)
+            @if (Model.IsVulnerable && !Model.IsRealExploit)
             {
                 @if (Model.Error != null)
                 {
@@ -38,6 +38,36 @@
                 }
                 else if (Model.Output != null)
                 {
+                    <div class="code-block mt-2 small"><pre>@Model.Output</pre></div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- REAL EXPLOIT (Option B): code runs DURING deserialization -->
+    <div class="col-lg-12">
+        <div class="demo-container card-vulnerable">
+            <h6 class="text-danger fw-bold">🔥 REAL EXPLOIT — Code Runs While Parsing (Newtonsoft TypeNameHandling.All)</h6>
+            <div class="attack-tip mb-3 small">
+                <strong>⚡ Paste this and hit the button — the <code>$type</code> field tells the deserializer which class to build:</strong><br />
+                <code>@("{\"$type\":\"OWASPDemo.Models.DemoGadget, OWASPDemo\",\"Cmd\":\"whoami\"}")</code><br />
+                <span class="text-muted">Try also <code>Cmd</code> = <code>echo pwned</code>, <code>dir</code>, <code>hostname</code>. ⚠️ This really runs OS commands on the server.</span>
+            </div>
+            <form method="post" asp-action="ExploitDeserialize">
+                <textarea name="JsonInput" rows="3" class="form-control form-control-sm mb-2" placeholder='{"$type":"OWASPDemo.Models.DemoGadget, OWASPDemo","Cmd":"whoami"}'>@(Model.IsRealExploit ? Model.JsonInput : "")</textarea>
+                <button class="btn btn-danger btn-sm">Deserialize (Real RCE)</button>
+            </form>
+            @if (Model.IsRealExploit)
+            {
+                @if (Model.Error != null)
+                {
+                    <div class="alert alert-warning mt-2 small">@Model.Error</div>
+                }
+                else if (Model.Output != null)
+                {
+                    <div class="alert alert-danger mt-2 small mb-2">
+                        The controller code is literally: <code>var obj = JsonConvert.DeserializeObject(json, settings);</code> — and nothing else. No "execute" line exists.
+                    </div>
                     <div class="code-block mt-2 small"><pre>@Model.Output</pre></div>
                 }
             }

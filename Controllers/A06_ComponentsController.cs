@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json;
 using OWASPDemo.Models;
+using System.Diagnostics;
+using System.Text;
 
 namespace OWASPDemo.Controllers;
 
@@ -55,4 +58,80 @@ public class A06_ComponentsController : Controller
         };
         return View(vm);
     }
+
+    // ── INSECURE DESERIALIZATION DEMO (Newtonsoft.Json 9.0.1) ──────────────────
+    // Shows WHY an outdated/misused component is dangerous: TypeNameHandling.All lets
+    // the incoming JSON decide which .NET type to construct via a "$type" field.
+
+    public IActionResult Deserialize() =>
+        View(new DeserializeViewModel { JsonInput = GadgetPayload });
+
+    // VULNERABLE: TypeNameHandling.All — the attacker, not the app, picks the type to build.
+    // Try the pre-filled gadget below.
+    [HttpPost]
+    public IActionResult DeserializeVulnerable(DeserializeViewModel vm)
+    {
+        vm.IsVulnerable = true;
+        try
+        {
+            // VULNERABLE: honoring "$type" from untrusted input enables gadget-chain RCE.
+            // NOTE: we deserialize into `object`, so the attacker's root $type — not our Order —
+            // decides what actually gets built.
+            var settings = new JsonSerializerSettings
+            {
+                TypeNameHandling = TypeNameHandling.All
+            };
+            var obj = JsonConvert.DeserializeObject<object>(vm.JsonInput, settings);
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"App expected type : {typeof(Order).FullName}");
+            sb.AppendLine($"Attacker built    : {obj?.GetType().FullName ?? "null"}");
+
+            // The attacker forced us to construct a launchable process descriptor.
+            // Executing it = arbitrary command execution on the server (RCE).
+            if (obj is ProcessStartInfo psi)
+            {
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+
+                using var proc = Process.Start(psi)!;
+                var output = proc.StandardOutput.ReadToEnd();
+                if (string.IsNullOrWhiteSpace(output)) output = proc.StandardError.ReadToEnd();
+                proc.WaitForExit(5000);
+
+                sb.AppendLine();
+                sb.AppendLine($"[RCE] Server executed: {psi.FileName} {psi.Arguments}");
+                sb.AppendLine($"[RCE] Command output:");
+                sb.AppendLine(output.Trim());
+            }
+
+            vm.Output = sb.ToString();
+        }
+        catch (Exception ex)
+        {
+            // Even a failure proves the flaw: Newtonsoft TRIED to load the attacker's type.
+            vm.Error =
+                "Newtonsoft honored the attacker-controlled $type and attempted to load it:\n" +
+                ex.Message;
+        }
+        return View("Deserialize", vm);
+    }
+
+    // What the application *expects* to receive.
+    private class Order
+    {
+        public int Id { get; set; }
+        public string Product { get; set; } = string.Empty;
+        public int Quantity { get; set; }
+    }
+
+    // What the attacker actually sends — $type forces the app to build a ProcessStartInfo
+    // (resolves on net8.0), which the controller then executes → arbitrary command on the server.
+    private const string GadgetPayload = @"{
+  ""$type"": ""System.Diagnostics.ProcessStartInfo, System.Diagnostics.Process"",
+  ""FileName"": ""cmd.exe"",
+  ""Arguments"": ""/c whoami""
+}";
 }
